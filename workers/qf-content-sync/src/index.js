@@ -93,8 +93,11 @@ async function writeBatch(db, body) {
       WHERE record_json != excluded.record_json`)
       .bind(runId, row.record_type, String(row.id), JSON.stringify(row));
   });
-  await db.batch(statements);
-  return { ok: true, accepted: records.length };
+  const results = await db.batch(statements);
+  const rowsWritten = results.reduce((sum, result) => {
+    return sum + Number(result.meta && result.meta.rows_written || 0);
+  }, 0);
+  return { ok: true, accepted: records.length, rows_written: rowsWritten };
 }
 
 async function activateRun(db, body) {
