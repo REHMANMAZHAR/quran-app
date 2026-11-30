@@ -58,7 +58,7 @@ Run in order:
 2. `qtsSetupGateway()`
 3. `qtsStartInitialImport()` (manual, once)
 
-The initial import creates temporary private Drive chunks and installs a one-minute continuation trigger. On successful validation and activation, it deletes the temporary files and installs a weekly incremental trigger.
+The initial import creates temporary private Drive chunks and installs a one-minute continuation trigger. On successful validation and activation, it deletes the temporary files and installs an incremental trigger every six days to leave a safety margin under the seven-day freshness requirement.
 
 ## Validation gates before the first production import
 
