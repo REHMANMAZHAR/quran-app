@@ -29,7 +29,8 @@ const QTS = {
   recordsPerRequest: 25,
   requestsPerWave: 50,
   recordsPerDriveChunk: 5000,
-  wavesPerExecution: 4
+  wavesPerExecution: 4,
+  maxDailyRowsWritten: 70000
 };
 
 function qtsProps_() {
@@ -144,6 +145,23 @@ function qtsRemoveContinueTriggers_() {
   ScriptApp.getProjectTriggers().forEach(function (trigger) {
     if (trigger.getHandlerFunction() === "qtsContinueInitialImport") ScriptApp.deleteTrigger(trigger);
   });
+  qtsProps_().deleteProperty("QTS_CONTINUE_SCHEDULE");
+}
+
+function qtsScheduleMinuteContinue_() {
+  const props = qtsProps_();
+  if (props.getProperty("QTS_CONTINUE_SCHEDULE") === "minute") return;
+  qtsRemoveContinueTriggers_();
+  ScriptApp.newTrigger("qtsContinueInitialImport").timeBased().everyMinutes(1).create();
+  props.setProperty("QTS_CONTINUE_SCHEDULE", "minute");
+}
+
+function qtsScheduleDailyContinue_() {
+  const props = qtsProps_();
+  if (props.getProperty("QTS_CONTINUE_SCHEDULE") === "daily") return;
+  qtsRemoveContinueTriggers_();
+  ScriptApp.newTrigger("qtsContinueInitialImport").timeBased().everyDays(1).atHour(3).create();
+  props.setProperty("QTS_CONTINUE_SCHEDULE", "daily");
 }
 
 function qtsStartInitialImport() {
@@ -192,8 +210,7 @@ function qtsStartInitialImport() {
     QTS_IMPORT_COUNTS: JSON.stringify(counts)
   }, false);
 
-  qtsRemoveContinueTriggers_();
-  ScriptApp.newTrigger("qtsContinueInitialImport").timeBased().everyMinutes(1).create();
+  qtsScheduleMinuteContinue_();
   qtsContinueInitialImport();
 }
 
@@ -217,6 +234,17 @@ function qtsContinueInitialImportLocked_() {
   const chunkIds = JSON.parse(props.getProperty("QTS_IMPORT_CHUNK_IDS") || "[]");
   let chunkIndex = Number(props.getProperty("QTS_IMPORT_CHUNK_INDEX") || 0);
   let offset = Number(props.getProperty("QTS_IMPORT_OFFSET") || 0);
+  const today = Utilities.formatDate(new Date(), "UTC", "yyyy-MM-dd");
+  if (props.getProperty("QTS_IMPORT_DAILY_DATE") !== today) {
+    props.setProperties({ QTS_IMPORT_DAILY_DATE: today, QTS_IMPORT_DAILY_ROWS: "0" }, false);
+  }
+  let dailyRowsWritten = Number(props.getProperty("QTS_IMPORT_DAILY_ROWS") || 0);
+  if (dailyRowsWritten >= QTS.maxDailyRowsWritten) {
+    qtsScheduleDailyContinue_();
+    Logger.log("Daily D1 write safety budget reached; import will resume tomorrow.");
+    return;
+  }
+  qtsScheduleMinuteContinue_();
   const started = Date.now();
 
   if (!chunkIds.length) throw new Error("No temporary import chunks found");
@@ -242,15 +270,28 @@ function qtsContinueInitialImportLocked_() {
       }
       if (!requests.length) break;
       const responses = UrlFetchApp.fetchAll(requests);
+      let waveRowsWritten = 0;
       for (let i = 0; i < responses.length; i++) {
         const code = responses[i].getResponseCode();
-        if (code < 200 || code >= 300) {
-          throw new Error("Gateway batch failed (" + code + "): " + responses[i].getContentText().slice(0, 250));
+        const responseText = responses[i].getContentText();
+        let data = {};
+        try { data = JSON.parse(responseText); } catch (e) {}
+        if (code < 200 || code >= 300 || data.ok !== true) {
+          throw new Error("Gateway batch failed (" + code + "): " + String(data.error || responseText).slice(0, 250));
         }
+        if (typeof data.rows_written !== "number") {
+          throw new Error("Gateway did not report D1 rows_written; pausing to protect the Free quota.");
+        }
+        waveRowsWritten += data.rows_written;
       }
       offset += requests.length * QTS.recordsPerRequest;
-      props.setProperty("QTS_IMPORT_OFFSET", String(offset));
-      if (Date.now() - started > 240000) break;
+      dailyRowsWritten += waveRowsWritten;
+      props.setProperties({
+        QTS_IMPORT_OFFSET: String(offset),
+        QTS_IMPORT_DAILY_DATE: today,
+        QTS_IMPORT_DAILY_ROWS: String(dailyRowsWritten)
+      }, false);
+      if (Date.now() - started > 240000 || dailyRowsWritten >= QTS.maxDailyRowsWritten) break;
     }
 
     if (offset >= rows.length) {
@@ -271,8 +312,13 @@ function qtsContinueInitialImportLocked_() {
     qtsRemoveContinueTriggers_();
     qtsInstallWeeklyTrigger();
     Logger.log("Quran core import complete: " + result.record_count + " records");
+  } else if (dailyRowsWritten >= QTS.maxDailyRowsWritten) {
+    qtsScheduleDailyContinue_();
+    Logger.log("Daily D1 write safety budget reached (" + dailyRowsWritten + " rows written); import resumes tomorrow.");
   } else {
-    Logger.log("Import progress: chunk " + (chunkIndex + 1) + "/" + chunkIds.length + ", offset " + offset);
+    qtsScheduleMinuteContinue_();
+    Logger.log("Import progress: chunk " + (chunkIndex + 1) + "/" + chunkIds.length + ", offset " + offset +
+      "; D1 rows written today: " + dailyRowsWritten);
   }
 }
 
@@ -280,7 +326,8 @@ function clearImportState_() {
   const props = qtsProps_();
   [
     "QTS_IMPORT_RUN_ID", "QTS_IMPORT_CHUNK_IDS", "QTS_IMPORT_CHUNK_INDEX",
-    "QTS_IMPORT_OFFSET", "QTS_PENDING_SYNC_TOKEN", "QTS_IMPORT_FOLDER_ID", "QTS_IMPORT_COUNTS"
+    "QTS_IMPORT_OFFSET", "QTS_PENDING_SYNC_TOKEN", "QTS_IMPORT_FOLDER_ID", "QTS_IMPORT_COUNTS",
+    "QTS_IMPORT_DAILY_DATE", "QTS_IMPORT_DAILY_ROWS", "QTS_CONTINUE_SCHEDULE"
   ].forEach(function (key) { props.deleteProperty(key); });
 }
 
