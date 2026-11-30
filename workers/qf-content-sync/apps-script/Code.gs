@@ -137,9 +137,7 @@ function qtsValidate_(records) {
 }
 
 function qtsGetOrCreateFolder_() {
-  const name = "QuranToSoul-QF-Temporary-Import";
-  const folders = DriveApp.getFoldersByName(name);
-  return folders.hasNext() ? folders.next() : DriveApp.createFolder(name);
+  return DriveApp.createFolder("QuranToSoul-QF-Temporary-Import-" + new Date().getTime());
 }
 
 function qtsRemoveContinueTriggers_() {
@@ -200,6 +198,19 @@ function qtsStartInitialImport() {
 }
 
 function qtsContinueInitialImport() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) {
+    Logger.log("Another import continuation is already running; this trigger will exit.");
+    return;
+  }
+  try {
+    qtsContinueInitialImportLocked_();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function qtsContinueInitialImportLocked_() {
   const props = qtsProps_();
   const runId = props.getProperty("QTS_IMPORT_RUN_ID");
   if (!runId) return;
@@ -281,7 +292,23 @@ function qtsInstallWeeklyTrigger() {
 }
 
 function qtsRunIncrementalSync() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) {
+    Logger.log("Another QuranToSoul sync is already running; this trigger will exit.");
+    return;
+  }
+  try {
+    qtsRunIncrementalSyncLocked_();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function qtsRunIncrementalSyncLocked_() {
   const props = qtsProps_();
+  if (props.getProperty("QTS_IMPORT_RUN_ID")) {
+    throw new Error("A full snapshot import is in progress; incremental sync is paused.");
+  }
   const syncToken = props.getProperty("QTS_SYNC_TOKEN");
   if (!syncToken) throw new Error("No successful bootstrap sync token exists yet");
 
