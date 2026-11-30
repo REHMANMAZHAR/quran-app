@@ -89,7 +89,8 @@ async function writeBatch(db, body) {
       (run_id, record_type, record_key, record_json)
       VALUES (?, ?, ?, ?)
       ON CONFLICT(run_id, record_type, record_key)
-      DO UPDATE SET record_json = excluded.record_json`)
+      DO UPDATE SET record_json = excluded.record_json
+      WHERE record_json != excluded.record_json`)
       .bind(runId, row.record_type, String(row.id), JSON.stringify(row));
   });
   await db.batch(statements);
@@ -184,6 +185,7 @@ export default {
     if (request.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
 
     try {
+      if (url.pathname === "/admin/ping") return json({ ok: true, service: "qurantosoul-qf-gateway" });
       if (url.pathname === "/admin/setup") return json(await setup(env.DB));
       const body = await readBody(request);
       if (url.pathname === "/admin/start") return json(await startRun(env.DB, body));
