@@ -277,7 +277,7 @@ function qtsInstallWeeklyTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (trigger) {
     if (trigger.getHandlerFunction() === "qtsRunIncrementalSync") ScriptApp.deleteTrigger(trigger);
   });
-  ScriptApp.newTrigger("qtsRunIncrementalSync").timeBased().everyWeeks(1).onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(3).create();
+  ScriptApp.newTrigger("qtsRunIncrementalSync").timeBased().everyDays(6).atHour(3).create();
 }
 
 function qtsRunIncrementalSync() {
@@ -318,7 +318,7 @@ function qtsTestConnection() {
   qtsRequired_("QF_CLIENT_SECRET");
   qtsRequired_("QTS_GATEWAY_URL");
   qtsRequired_("QTS_INGEST_TOKEN");
-  const gateway = qtsGateway_("/admin/status", {});
+  const gateway = qtsGateway_("/admin/ping", {});
   const token = qtsQfToken_();
   if (!token) throw new Error("Quran Foundation authentication failed");
   Logger.log("Configuration valid. Gateway resource: " + gateway.resource);
