@@ -174,6 +174,14 @@ async function applyMutations(db, body) {
   return { ok: true, applied: statements.length, active_run_id: runId };
 }
 
+async function markSynced(db) {
+  const now = new Date().toISOString();
+  await db.prepare(`UPDATE qf_sync_state SET last_synced_at = ?,
+    last_status = 'ok', last_error = NULL
+    WHERE resource_group = 'quran_core' AND resource_id = 1`).bind(now).run();
+  return { ok: true, last_synced_at: now };
+}
+
 async function status(db) {
   const state = await db.prepare(`SELECT active_run_id, last_synced_at, record_count, last_status, last_error
     FROM qf_sync_state WHERE resource_group = 'quran_core' AND resource_id = 1`).first();
@@ -196,6 +204,7 @@ export default {
       if (url.pathname === "/admin/activate") return json(await activateRun(env.DB, body));
       if (url.pathname === "/admin/apply") return json(await applyMutations(env.DB, body));
       if (url.pathname === "/admin/status") return await status(env.DB);
+      if (url.pathname === "/admin/mark-synced") return json(await markSynced(env.DB));
       return json({ ok: false, error: "not_found" }, 404);
     } catch (error) {
       return json({ ok: false, error: String(error && error.message || error).slice(0, 400) }, 400);
