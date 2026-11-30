@@ -11,7 +11,7 @@
 ## Important limits
 
 - Cloudflare Workers Free currently allows 100,000 requests/day and 10 ms CPU/request. The gateway keeps each request small (25 records) and uses one D1 batch per request.
-- D1 Free currently allows 100,000 rows written/day, 5 million rows read/day and 500 MB per database. The canonical Quran core snapshot is expected to contain 90,345 records. The import is deliberately a single versioned write per record; it does not copy the full snapshot into a second table.
+- D1 Free currently allows 100,000 rows written/day, 5 million rows read/day and 500 MB per database. The canonical Quran core snapshot is expected to contain 90,345 records. The import is deliberately a single versioned write per record; it does not copy the full snapshot into a second table. The runner reads the actual D1 `rows_written` metadata and pauses at 70,000 writes/day to leave account-level headroom; if index writes or other D1 use consume quota, the import can continue on later days.
 - Google Apps Script consumer accounts currently have a six-minute execution limit, 50 MB URL Fetch response limit, 20,000 URL Fetch calls/day and 90 minutes/day of trigger runtime. The import is chunked and resumable using private temporary Drive files.
 - These quotas can change. The initial snapshot size, Worker CPU time, D1 storage headroom and real account quotas must be measured in a controlled pilot before the full import.
 
