@@ -17,7 +17,7 @@
  *   3. Run qtsSetupGateway().
  *   4. Run qtsStartInitialImport() manually once.
  *
- * A weekly trigger is installed automatically after the initial import.
+ * An incremental trigger is installed automatically every six days after the initial import.
  */
 
 const QTS = {
@@ -306,7 +306,6 @@ function qtsContinueInitialImportLocked_() {
     const result = qtsGateway_("/admin/activate", { run_id: runId });
     if (!result.ok || result.record_count !== QTS.total) throw new Error("Gateway did not confirm the complete active snapshot");
     props.setProperty("QTS_SYNC_TOKEN", props.getProperty("QTS_PENDING_SYNC_TOKEN"));
-    const folderId = props.getProperty("QTS_IMPORT_FOLDER_ID");
     chunkIds.forEach(function (id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} });
     clearImportState_();
     qtsRemoveContinueTriggers_();
