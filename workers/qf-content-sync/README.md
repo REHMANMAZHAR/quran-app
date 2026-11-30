@@ -1,86 +1,84 @@
-# QuranToSoul — Quran Foundation Content Sync (quran_core:1)
+# QuranToSoul — zero-recurring-cost Quran Foundation Content Sync
 
-This is a separate Cloudflare Worker. It does not modify the existing Pages site, its static files, its D1 report table, or any existing Quran content.
+## Architecture
 
-## Scope
+- **Google Apps Script** performs the scheduled Content Sync using Quran Foundation Production OAuth2 Client Credentials.
+- **A small Cloudflare Worker on the Free plan** is an authenticated, narrowly scoped write gateway to the existing `qurantosoul-db` D1 database.
+- The Worker has no Cron trigger and does not call Quran Foundation. It accepts only validated ingestion batches and row mutations.
+- A private Google Drive folder temporarily holds small snapshot chunks during the first import. The chunks are trashed after successful activation. They are not shared or published.
+- The live QuranToSoul website and its existing content are not changed by this integration phase.
 
-- Production Content Sync only: `quran_core:1`.
-- Stores canonical Quran Foundation chapter, verse, word, Juz, Hizb and Rub-el-Hizb records in the dedicated `qurantosoul-db` D1 database.
-- Does not import translations, tafseer, audio, word-by-word translation, or transliteration.
-- Does not write Quran Foundation content into this public GitHub repository.
-- Does not expose a raw-content download endpoint. `GET /status` exposes sync health only.
-- Scheduled daily at 02:17 UTC; this is more frequent than the required seven-day maximum interval.
-- Manual first run: authenticated `POST /admin/sync`.
+## Important limits
 
-## Required Worker secrets
+- Cloudflare Workers Free currently allows 100,000 requests/day and 10 ms CPU/request. The gateway keeps each request small (25 records) and uses one D1 batch per request.
+- D1 Free currently allows 100,000 rows written/day, 5 million rows read/day and 500 MB per database. The canonical Quran core snapshot is expected to contain 90,345 records. The import is deliberately a single versioned write per record; it does not copy the full snapshot into a second table.
+- Google Apps Script consumer accounts currently have a six-minute execution limit, 50 MB URL Fetch response limit, 20,000 URL Fetch calls/day and 90 minutes/day of trigger runtime. The import is chunked and resumable using private temporary Drive files.
+- These quotas can change. The initial snapshot size, Worker CPU time, D1 storage headroom and real account quotas must be measured in a controlled pilot before the full import.
 
-Set these on the Worker (not in GitHub and not in browser code):
+## Data model and safety
 
-- `QF_CLIENT_ID`: the Production Client ID.
-- `QF_CLIENT_SECRET`: the Production Client Secret.
-- `SYNC_ADMIN_TOKEN`: a new, long random secret used only to authorise the manual sync endpoint.
+- `qf_content_records` stores versioned records by `run_id`.
+- `qf_sync_state.active_run_id` is the atomic pointer to the current validated snapshot.
+- A new snapshot is staged under a new run ID. The active pointer changes only after exact record-type counts pass validation.
+- Previous snapshots are retained as rollback copies. Cleanup is a separate controlled operation because the Free D1 daily write quota must not be exceeded.
+- Incremental row mutations are applied idempotently. The Google Apps Script saves the next sync token only after all pages and mutations succeed.
+- A resource invalidation deliberately stops without advancing the token; a complete replacement snapshot must be run before continuing.
+- The Worker exposes no Quran-content read/download endpoint.
+- No translation, tafsir, audio, word-by-word translation or transliteration is imported in this phase.
 
-The existing Pages project's secrets are not automatically inherited by this separate Worker. Add them independently after creating the Worker. Never commit these values.
+## Setup
 
-## D1
+### 1. Cloudflare Worker gateway
 
-The Worker uses the existing dedicated database:
+Deploy this Worker separately from Pages only after review and explicit approval.
 
-- Name: `qurantosoul-db`
-- ID: `faacc0e3-bcbe-4205-8600-7ef84961cefb`
-- Binding: `DB`
+- Worker name: `qurantosoul-qf-gateway`
+- D1 binding: `DB` → existing `qurantosoul-db` (ID already recorded in Wrangler config).
+- Add one Worker secret: `INGEST_TOKEN` — generate a long random value. Do not put it in GitHub or browser code.
+- There is no Cron Trigger.
+- After deployment, use the Apps Script function `qtsSetupGateway()` to create the isolated `qf_*` tables.
 
-The Worker creates its own `qf_*` tables on first use. Existing `reports` data is untouched.
+### 2. Google Apps Script
 
-## Deploy (after review and explicit approval)
+Create a private Apps Script project at https://script.google.com and copy `apps-script/Code.gs`.
 
-From this directory, using Wrangler:
+In Project Settings → Script Properties, add:
 
-```sh
-npx wrangler secret put QF_CLIENT_ID
-npx wrangler secret put QF_CLIENT_SECRET
-npx wrangler secret put SYNC_ADMIN_TOKEN
-npx wrangler deploy
-```
+| Property | Value |
+|---|---|
+| `QF_CLIENT_ID` | Existing Production Client ID |
+| `QF_CLIENT_SECRET` | Existing Production Client Secret |
+| `QTS_GATEWAY_URL` | Deployed Worker base URL |
+| `QTS_INGEST_TOKEN` | Same random token as Worker secret |
 
-Do not run the above until the pull request has been reviewed and deployment is approved. The D1 binding is defined in `wrangler.toml`. The Worker is independent of the Pages deployment.
+Keep the Apps Script project private and restrict editors. Script Properties are server-side project settings, not a dedicated secrets vault; anyone with script edit access may be able to read or change them.
 
-## First sync
+Run in order:
+1. `qtsTestConnection()`
+2. `qtsSetupGateway()`
+3. `qtsStartInitialImport()` (manual, once)
 
-After deployment and secret configuration, invoke:
+The initial import creates temporary private Drive chunks and installs a one-minute continuation trigger. On successful validation and activation, it deletes the temporary files and installs a weekly incremental trigger.
 
-```sh
-curl -X POST https://qurantosoul-qf-sync.<your-workers-subdomain>.workers.dev/admin/sync \
-  -H "Authorization: Bearer <SYNC_ADMIN_TOKEN>"
-```
+## Validation gates before the first production import
 
-Check `GET /status`. A successful core import should report at least 90,345 records: 114 chapters, 6,236 verses, 83,665 words, 30 Juz, 60 Hizb and 240 Rub-el-Hizb boundaries.
+- Verify the actual Production snapshot response size is below Apps Script's 50 MB URL Fetch limit.
+- Confirm D1 has enough free storage under the 500 MB database limit.
+- Run a small 25-record pilot and inspect Worker CPU time, D1 rows-written metadata and Apps Script execution duration.
+- Confirm the exact counts: 114 chapters, 6,236 verses, 83,665 words, 30 Juz, 60 Hizb and 240 Rub-el-Hizb boundaries.
+- Do not start the full import if any prior partial import has already consumed D1's 100,000 daily row-write allowance.
+- Do not connect the app UI or change live Quran display in this PR.
 
-## Sync correctness
+## Official documentation
 
-- OAuth2 Client Credentials is requested server-side with only `content.sync.read`.
-- The Production OAuth and Content API hosts are fixed in code; no environment mixing.
-- All sync pages are followed using the returned cursor URL.
-- Snapshots are validated before replacement and staged before an atomic D1 swap.
-- Row mutations are applied in sequence order.
-- The next sync token is committed only after every page and mutation has succeeded.
-- Failed runs do not advance the sync checkpoint; row upserts/deletes are safe to replay.
-- The manual endpoint requires a separate bearer secret; the status endpoint never returns the sync token.
-- No Quran text is served by this Worker in this phase. App integration/read paths are a separate reviewed step.
+- Quran Foundation Content Sync: https://api-docs.quran.foundation/docs/tutorials/content-sync/getting-started/
+- Quran Foundation Sync API: https://api-docs.quran.foundation/docs/content_apis_versioned/4.0.0/resources-sync/
+- Quran Foundation snapshot API: https://api-docs.quran.foundation/docs/content_apis_versioned/4.0.0/resources-snapshot/
+- Quran Foundation Developer Terms: https://api-docs.quran.foundation/legal/developer-terms/
+- Google Apps Script quotas: https://developers.google.com/apps-script/guides/services/quotas
+- Cloudflare Workers limits: https://developers.cloudflare.com/workers/platform/limits/
+- Cloudflare D1 limits: https://developers.cloudflare.com/d1/platform/limits/
 
-## Official references
+## Status
 
-- Content Sync: https://api-docs.quran.foundation/docs/tutorials/content-sync/getting-started/
-- Sync endpoint: https://api-docs.quran.foundation/docs/content_apis_versioned/4.0.0/resources-sync/
-- OAuth2 quickstart: https://api-docs.quran.com/docs/quickstart/
-- Developer Terms: https://api-docs.quran.foundation/legal/developer-terms/
-
-## Important: Cloudflare Free-plan capacity check
-
-Do not deploy this implementation until the account's Worker plan and limits have been checked. Cloudflare's current Free Worker limit is 10 ms CPU time and 50 subrequests per invocation. The initial 90,345-row import requires substantially more D1 write batches than that, and parsing the full snapshot may exceed the Free CPU allowance. A Workers Paid plan raises these limits, but it introduces recurring charges. The current implementation is therefore a review draft, not a confirmed zero-cost deployment.
-
-Before choosing a runner, compare:
-1. Workers Paid with an explicit spending limit; or
-2. A local scheduled sync runner / GitHub Actions runner that writes to the same D1 database, without storing Quran content in the repository.
-
-Do not enable the Cron Trigger or run the initial import until the execution model is selected and tested. The app remains unchanged either way.
+Draft implementation only. No Worker has been deployed, no secrets have been added to this Worker, no QF snapshot has been fetched, no D1 schema has been created, and no live website or Quran content has been changed.
