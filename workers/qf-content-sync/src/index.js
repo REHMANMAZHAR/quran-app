@@ -95,7 +95,11 @@ async function writeBatch(db, body) {
   });
   const results = await db.batch(statements);
   const rowsWritten = results.reduce((sum, result) => {
-    return sum + Number(result.meta && result.meta.rows_written || 0);
+    const value = result.meta && result.meta.rows_written;
+    if (typeof value !== "number") {
+      throw new Error("D1 did not return rows_written metadata; refusing to continue without quota accounting");
+    }
+    return sum + value;
   }, 0);
   return { ok: true, accepted: records.length, rows_written: rowsWritten };
 }
