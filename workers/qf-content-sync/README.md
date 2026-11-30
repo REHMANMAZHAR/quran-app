@@ -74,3 +74,13 @@ Check `GET /status`. A successful core import should report at least 90,345 reco
 - Sync endpoint: https://api-docs.quran.foundation/docs/content_apis_versioned/4.0.0/resources-sync/
 - OAuth2 quickstart: https://api-docs.quran.com/docs/quickstart/
 - Developer Terms: https://api-docs.quran.foundation/legal/developer-terms/
+
+## Important: Cloudflare Free-plan capacity check
+
+Do not deploy this implementation until the account's Worker plan and limits have been checked. Cloudflare's current Free Worker limit is 10 ms CPU time and 50 subrequests per invocation. The initial 90,345-row import requires substantially more D1 write batches than that, and parsing the full snapshot may exceed the Free CPU allowance. A Workers Paid plan raises these limits, but it introduces recurring charges. The current implementation is therefore a review draft, not a confirmed zero-cost deployment.
+
+Before choosing a runner, compare:
+1. Workers Paid with an explicit spending limit; or
+2. A local scheduled sync runner / GitHub Actions runner that writes to the same D1 database, without storing Quran content in the repository.
+
+Do not enable the Cron Trigger or run the initial import until the execution model is selected and tested. The app remains unchanged either way.
