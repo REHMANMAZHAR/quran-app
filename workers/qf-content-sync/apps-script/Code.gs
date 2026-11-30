@@ -383,6 +383,7 @@ function qtsRunIncrementalSyncLocked_() {
 
   const finalPage = pages[pages.length - 1];
   if (!finalPage || !finalPage.next_sync_token) throw new Error("Final sync page did not return next_sync_token");
+  qtsGateway_("/admin/mark-synced", {});
   props.setProperty("QTS_SYNC_TOKEN", finalPage.next_sync_token);
   Logger.log("Incremental sync complete. Mutations processed: " + applicable.length);
 }
@@ -395,7 +396,7 @@ function qtsTestConnection() {
   const gateway = qtsGateway_("/admin/ping", {});
   const token = qtsQfToken_();
   if (!token) throw new Error("Quran Foundation authentication failed");
-  Logger.log("Configuration valid. Gateway resource: " + gateway.resource);
+  Logger.log("Configuration valid. Gateway service: " + gateway.service);
   return { ok: true, gateway: gateway, quranFoundationOAuth: "ok", clientIdPresent: Boolean(id) };
 }
 
