@@ -1,0 +1,11 @@
+name = "qurantosoul-qf-sync"
+main = "src/index.js"
+compatibility_date = "2026-11-30"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "qurantosoul-db"
+database_id = "faacc0e3-bcbe-4205-8600-7ef84961cefb"
+
+[triggers]
+crons = ["17 2 * * *"]
