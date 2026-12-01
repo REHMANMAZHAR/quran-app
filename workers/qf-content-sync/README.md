@@ -1,84 +1,84 @@
-# QuranToSoul — zero-recurring-cost Quran Foundation Content Sync
+# QuranToSoul — Quran Foundation Content Sync (GitHub Actions)
+
+## Status: draft implementation only
+
+This implementation is prepared in PR #17. It is **not deployed or activated**. No GitHub secrets have been configured, no Worker has been deployed, no D1 schema has been applied, and no Quran Foundation snapshot has been fetched. The live QuranToSoul website and its current Quran content are unchanged.
 
 ## Architecture
 
-- **Google Apps Script** performs the scheduled Content Sync using Quran Foundation Production OAuth2 Client Credentials.
-- **A small Cloudflare Worker on the Free plan** is an authenticated, narrowly scoped write gateway to the existing `qurantosoul-db` D1 database.
-- The Worker has no Cron trigger and does not call Quran Foundation. It accepts only validated ingestion batches and row mutations.
-- A private Google Drive folder temporarily holds small snapshot chunks during the first import. The chunks are trashed after successful activation. They are not shared or published.
-- The live QuranToSoul website and its existing content are not changed by this integration phase.
+- GitHub Actions runs a Python 3.12 sync client using Quran Foundation Production OAuth Client Credentials.
+- The isolated Cloudflare Worker is an authenticated write-only gateway to the existing `qurantosoul-db` D1 database. It does not call Quran Foundation and has no public content-read endpoint.
+- D1 holds the private snapshot staging records, snapshot content ID, durable next-record offset, and sync token. The runner does not use GitHub artifacts, repository files, or logs to persist Quran content or sync tokens.
+- A bootstrap writes the canonical `quran_core:1` snapshot into a versioned run. The active snapshot pointer changes only after exact per-type counts pass.
+- The runner caps each execution at approximately 65,000 D1 writes. If the import pauses, the next scheduled run fetches the snapshot again and resumes only if its `resource_content_id` matches the D1 checkpoint. If it differs, the run fails closed; it will not mix snapshots or delete staging automatically.
+- Incremental mutations are applied idempotently. The sync token advances only after all pages and mutations are successfully applied.
+- Resource-level create/invalidate/delete events stop incremental processing and require a reviewed full refresh.
 
-## Important limits
+## Schedule
 
-- Cloudflare Workers Free currently allows 100,000 requests/day and 10 ms CPU/request. The gateway keeps each request small (25 records) and uses one D1 batch per request.
-- D1 Free currently allows 100,000 rows written/day, 5 million rows read/day and 500 MB per database. The canonical Quran core snapshot is expected to contain 90,345 records. The import is deliberately a single versioned write per record; it does not copy the full snapshot into a second table. The runner reads the actual D1 `rows_written` metadata and pauses at 70,000 writes/day to leave account-level headroom; if index writes or other D1 use consume quota, the import can continue on later days.
-- Google Apps Script consumer accounts currently have a six-minute execution limit, 50 MB URL Fetch response limit, 20,000 URL Fetch calls/day and 90 minutes/day of trigger runtime. The import is chunked and resumable using private temporary Drive files.
-- These quotas can change. The initial snapshot size, Worker CPU time, D1 storage headroom and real account quotas must be measured in a controlled pilot before the full import.
+The GitHub Actions workflow performs a daily lightweight check at 22:00 UTC. This allows an interrupted bootstrap to resume on the following day. Once a snapshot is active, the workflow performs incremental sync only on Saturday at 22:00 UTC — Sunday at 03:00 Pakistan Standard Time. It is a no-op on other days.
 
-## Data model and safety
+GitHub scheduled workflows can be delayed by GitHub. They are not a hard real-time guarantee.
 
-- `qf_content_records` stores versioned records by `run_id`.
-- `qf_sync_state.active_run_id` is the atomic pointer to the current validated snapshot.
-- A new snapshot is staged under a new run ID. The active pointer changes only after exact record-type counts pass validation.
-- Previous snapshots are retained as rollback copies. Cleanup is a separate controlled operation because the Free D1 daily write quota must not be exceeded.
-- Incremental row mutations are applied idempotently. The Google Apps Script saves the next sync token only after all pages and mutations succeed.
-- A resource invalidation deliberately stops without advancing the token; a complete replacement snapshot must be run before continuing.
-- The Worker exposes no Quran-content read/download endpoint.
-- No translation, tafsir, audio, word-by-word translation or transliteration is imported in this phase.
+## Expected snapshot
 
-## Setup
+The canonical Quran Foundation snapshot is expected to contain exactly 90,345 records:
 
-### 1. Cloudflare Worker gateway
+| Record type | Expected |
+|---|---:|
+| Chapters | 114 |
+| Verses | 6,236 |
+| Words | 83,665 |
+| Juz | 30 |
+| Hizb | 60 |
+| Rub-el-Hizb | 240 |
 
-Deploy this Worker separately from Pages only after review and explicit approval.
+The runner validates the snapshot identity, `resource_content_id`, record types, IDs and counts before import.
 
-- Worker name: `qurantosoul-qf-gateway`
-- D1 binding: `DB` → existing `qurantosoul-db` (ID already recorded in Wrangler config).
-- Add one Worker secret: `INGEST_TOKEN` — generate a long random value. Do not put it in GitHub or browser code.
-- There is no Cron Trigger.
-- After deployment, use the Apps Script function `qtsSetupGateway()` to create the isolated `qf_*` tables.
+## Required GitHub Actions secrets
 
-### 2. Google Apps Script
+After the code review and only when deployment is separately approved, add these repository Actions secrets:
 
-Create a private Apps Script project at https://script.google.com and copy `apps-script/Code.gs`.
-
-In Project Settings → Script Properties, add:
-
-| Property | Value |
+| Secret | Value |
 |---|---|
-| `QF_CLIENT_ID` | Existing Production Client ID |
-| `QF_CLIENT_SECRET` | Existing Production Client Secret |
+| `QF_CLIENT_ID` | Quran Foundation Production Client ID |
+| `QF_CLIENT_SECRET` | Quran Foundation Production Client Secret |
 | `QTS_GATEWAY_URL` | Deployed Worker base URL |
-| `QTS_INGEST_TOKEN` | Same random token as Worker secret |
+| `QTS_INGEST_TOKEN` | Long random token, matching the Worker `INGEST_TOKEN` secret |
 
-Keep the Apps Script project private and restrict editors. Script Properties are server-side project settings, not a dedicated secrets vault; anyone with script edit access may be able to read or change them.
+Never put secrets in source files, workflow YAML, issue comments, logs, browser code or chat. The existing Pages secret is not automatically available to GitHub Actions or to a separate Worker.
 
-Run in order:
-1. `qtsTestConnection()`
-2. `qtsSetupGateway()`
-3. `qtsStartInitialImport()` (manual, once)
+## Deployment sequence — not yet authorised
 
-The initial import creates temporary private Drive chunks and installs a one-minute continuation trigger. On successful validation and activation, it deletes the temporary files and installs an incremental trigger every six days to leave a safety margin under the seven-day freshness requirement.
+1. Review and merge this PR only after source review and passing tests.
+2. Separately approve deployment of the Worker `qurantosoul-qf-gateway`, with binding `DB` to the existing `qurantosoul-db` database.
+3. Add the Worker secret `INGEST_TOKEN`; do not reuse a token exposed elsewhere.
+4. Apply `schema.sql` to the existing D1 database only after explicit approval. It creates isolated `qf_*` tables; it does not alter the app's existing tables.
+5. Add the four GitHub Actions secrets listed above.
+6. Run the Worker ping/setup and a controlled pilot. Measure D1 storage, rows written, Worker CPU, snapshot transfer size and action duration before allowing a full bootstrap.
+7. Start the bootstrap using Actions → Quran Foundation Content Sync → Run workflow → `bootstrap`. If it pauses at the daily write guard, the daily scheduled run resumes it, provided the same snapshot content ID remains available.
+8. Confirm exact counts, freshness and stored sync token. Connecting the app UI is a separate change requiring separate review and approval.
 
-## Validation gates before the first production import
+## Free-tier and correctness safeguards
 
-- Verify the actual Production snapshot response size is below Apps Script's 50 MB URL Fetch limit.
-- Confirm D1 has enough free storage under the 500 MB database limit.
-- Run a small 25-record pilot and inspect Worker CPU time, D1 rows-written metadata and Apps Script execution duration.
-- Confirm the exact counts: 114 chapters, 6,236 verses, 83,665 words, 30 Juz, 60 Hizb and 240 Rub-el-Hizb boundaries.
-- Do not start the full import if any prior partial import has already consumed D1's 100,000 daily row-write allowance.
-- Do not connect the app UI or change live Quran display in this PR.
+- The current published D1 Free allowance is 100,000 rows written/day and 500 MB per database; Workers Free limits also apply. These limits can change.
+- The runner's 65,000-write per-run guard is conservative, but a controlled pilot must confirm actual D1 metadata and storage use. It does not guarantee zero cost or sufficient database capacity.
+- A full snapshot is expected to be roughly 90k records; its actual transfer size and D1 storage footprint have not yet been measured.
+- If the snapshot content ID changes during a paused import, the runner stops rather than combining different snapshots. Manual inspection/reset is required.
+- Old active snapshots are retained for rollback. No automatic cleanup is provided.
+- No translations, tafsir, audio, word-by-word translation or transliteration is imported.
+- QF content is not used for model training or fine-tuning. Use is limited to the app's permitted Content Sync purpose and must follow current QF Developer Terms, including refresh requirements.
 
-## Official documentation
+## Tests
 
-- Quran Foundation Content Sync: https://api-docs.quran.foundation/docs/tutorials/content-sync/getting-started/
-- Quran Foundation Sync API: https://api-docs.quran.foundation/docs/content_apis_versioned/4.0.0/resources-sync/
-- Quran Foundation snapshot API: https://api-docs.quran.foundation/docs/content_apis_versioned/4.0.0/resources-snapshot/
-- Quran Foundation Developer Terms: https://api-docs.quran.foundation/legal/developer-terms/
-- Google Apps Script quotas: https://developers.google.com/apps-script/guides/services/quotas
-- Cloudflare Workers limits: https://developers.cloudflare.com/workers/platform/limits/
-- Cloudflare D1 limits: https://developers.cloudflare.com/d1/platform/limits/
+Pull requests touching the runner, tests, Worker or workflow run the standard-library unit tests for snapshot identity and exact counts. These tests do not call Quran Foundation or Cloudflare. A successful unit test is not a substitute for the controlled live pilot.
 
-## Status
+## Official references
 
-Draft implementation only. No Worker has been deployed, no secrets have been added to this Worker, no QF snapshot has been fetched, no D1 schema has been created, and no live website or Quran content has been changed.
+- https://api-docs.quran.foundation/docs/tutorials/content-sync/getting-started/
+- https://api-docs.quran.foundation/docs/content_apis_versioned/4.0.0/resources-sync/
+- https://api-docs.quran.foundation/docs/content_apis_versioned/4.0.0/resources-snapshot/
+- https://api-docs.quran.foundation/legal/developer-terms/
+- https://docs.github.com/actions
+- https://developers.cloudflare.com/d1/platform/limits/
+- https://developers.cloudflare.com/workers/platform/limits/
