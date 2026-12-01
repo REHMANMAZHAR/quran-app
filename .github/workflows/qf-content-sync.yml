@@ -1,12 +1,18 @@
 name: Quran Foundation Content Sync
 on:
+  pull_request:
+    paths:
+      - "scripts/qf_content_sync.py"
+      - "tests/test_qf_content_sync.py"
+      - "workers/qf-content-sync/**"
+      - ".github/workflows/qf-content-sync.yml"
   schedule:
-    # Daily check: resume an interrupted bootstrap; run incremental sync only on Saturday 22:00 UTC (Sunday 03:00 PKT).
+    # Daily check resumes an interrupted bootstrap; incremental sync runs only on Saturday 22:00 UTC (Sunday 03:00 PKT).
     - cron: "0 22 * * *"
   workflow_dispatch:
     inputs:
       mode:
-        description: "auto = safe scheduled behaviour; bootstrap = start/resume full snapshot; incremental = force delta sync"
+        description: "auto = scheduled behaviour; bootstrap = start/resume snapshot; incremental = force delta sync"
         required: true
         type: choice
         options: [auto, bootstrap, incremental]
@@ -17,7 +23,18 @@ concurrency:
   group: quran-foundation-content-sync
   cancel-in-progress: false
 jobs:
+  tests:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate sync runner
+        run: python -m unittest discover -s tests -p "test_qf_content_sync.py" -v
   sync:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
