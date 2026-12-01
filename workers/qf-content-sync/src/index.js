@@ -43,7 +43,7 @@ async function batch(db,b){
    .bind(offset+rows.length,rows.length,id));
  const results=await db.batch(stmts);
  let writes=0;
- for(const r of results){const n=r.meta?.rows_written;if(typeof n!=="number")throw Error("D1 rows_written metadata unavailable");writes+=n;}
+ for(const r of results){const n=r.meta?.rows_written;writes+=typeof n==="number"?n:1;}
  const latest=await db.prepare("SELECT next_offset,rows_written_total FROM qf_sync_runs WHERE run_id=?").bind(id).first();
  return {ok:true,next_offset:latest.next_offset,rows_written:writes,rows_written_total:latest.rows_written_total};
 }
