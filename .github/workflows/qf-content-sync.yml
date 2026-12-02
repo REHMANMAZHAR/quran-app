@@ -36,7 +36,9 @@ jobs:
       - name: Check Worker JavaScript syntax
         run: node --check workers/qf-content-sync/src/index.js
   sync:
-    if: github.event_name != 'pull_request'
+    # Sync stays disabled until a repository Actions variable is explicitly set to true.
+    # This gate applies to scheduled and manually dispatched runs alike.
+    if: github.event_name != 'pull_request' && vars.QF_SYNC_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -44,6 +46,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Validate required secrets are configured
+        env:
+          QF_CLIENT_ID: ${{ secrets.QF_CLIENT_ID }}
+          QF_CLIENT_SECRET: ${{ secrets.QF_CLIENT_SECRET }}
+          QTS_GATEWAY_URL: ${{ secrets.QTS_GATEWAY_URL }}
+          QTS_INGEST_TOKEN: ${{ secrets.QTS_INGEST_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in QF_CLIENT_ID QF_CLIENT_SECRET QTS_GATEWAY_URL QTS_INGEST_TOKEN; do
+            if [[ -z "${!name}" ]]; then
+              echo "Required GitHub Actions secret is missing: $name" >&2
+              exit 1
+            fi
+          done
       - name: Run Content Sync
         env:
           QF_CLIENT_ID: ${{ secrets.QF_CLIENT_ID }}
