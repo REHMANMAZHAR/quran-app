@@ -33,7 +33,7 @@ The canonical Quran Foundation snapshot is expected to contain exactly 90,345 re
 | Hizb | 60 |
 | Rub-el-Hizb | 240 |
 
-The runner validates the snapshot identity, `resource_content_id`, record types, IDs and counts before import.
+The runner validates the snapshot identity, the required null `resource_content_id`, integer `sync_sequence`, record types, IDs and counts before import.
 
 ## Required GitHub Actions secrets
 

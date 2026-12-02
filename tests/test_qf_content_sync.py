@@ -20,6 +20,10 @@ class SnapshotValidationTests(unittest.TestCase):
         with self.assertRaises(SyncError):
             validate_snapshot({"resource_group":"quran_core","resource_id":1,"resource_content_id":123,"sync_sequence":1,"records":[]})
 
+    def test_rejects_missing_content_id_field(self):
+        with self.assertRaises(SyncError):
+            validate_snapshot({"resource_group":"quran_core","resource_id":1,"sync_sequence":1,"records":[]})
+
     def test_qf_url_accepts_documented_relative_snapshot_path(self):
         self.assertEqual(qf_url("/api/v4/resources/snapshots/quran_core/1"),
                          "https://apis.quran.foundation/content/api/v4/resources/snapshots/quran_core/1")
@@ -34,7 +38,7 @@ class SnapshotValidationTests(unittest.TestCase):
 
     def test_rejects_wrong_counts(self):
         with self.assertRaises(SyncError):
-            validate_snapshot({"resource_group":"quran_core","resource_id":1,"resource_content_id":"x","records":[]})
+            validate_snapshot({"resource_group":"quran_core","resource_id":1,"resource_content_id":None,"sync_sequence":1,"records":[]})
 
     def test_d1_schema_executes_and_has_private_checkpoint_fields(self):
         root=pathlib.Path(__file__).resolve().parents[1]

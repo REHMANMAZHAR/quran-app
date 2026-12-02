@@ -82,8 +82,8 @@ def validate_snapshot(snapshot):
         counts[row["record_type"]]+=1
     if counts!=EXPECTED or len(records)!=TOTAL: raise SyncError("Snapshot count validation failed: "+json.dumps(counts,sort_keys=True))
     # Quran Foundation documents resource_content_id=null for singleton quran_core:1.
-    if snapshot.get("resource_content_id") is not None:
-        raise SyncError("quran_core:1 snapshot unexpectedly has a resource_content_id")
+    if "resource_content_id" not in snapshot or snapshot["resource_content_id"] is not None:
+        raise SyncError("quran_core:1 snapshot must declare resource_content_id as null")
     sequence=snapshot.get("sync_sequence")
     if isinstance(sequence,bool) or not isinstance(sequence,int) or sequence < 0:
         raise SyncError("Snapshot sync_sequence missing or invalid; cannot safely resume")
