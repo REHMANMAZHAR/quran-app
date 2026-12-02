@@ -8,7 +8,7 @@ async function body(r){const n=Number(r.headers.get("content-length")||0);if(n>9
 async function setup(db){
  await db.batch([
  db.prepare(`CREATE TABLE IF NOT EXISTS qf_sync_state(resource_group TEXT NOT NULL,resource_id INTEGER NOT NULL,active_run_id TEXT,last_synced_at TEXT,record_count INTEGER NOT NULL DEFAULT 0,last_status TEXT NOT NULL DEFAULT 'never',last_error TEXT,sync_token TEXT,PRIMARY KEY(resource_group,resource_id))`),
- db.prepare(`CREATE TABLE IF NOT EXISTS qf_sync_runs(run_id TEXT PRIMARY KEY,resource_group TEXT NOT NULL,resource_id INTEGER NOT NULL,expected_count INTEGER NOT NULL,status TEXT NOT NULL,created_at TEXT NOT NULL,activated_at TEXT,snapshot_content_id TEXT,next_offset INTEGER NOT NULL DEFAULT 0,rows_written_total INTEGER NOT NULL DEFAULT 0,bootstrap_sync_token TEXT)`),
+ db.prepare(`CREATE TABLE IF NOT EXISTS qf_sync_runs(run_id TEXT PRIMARY KEY,resource_group TEXT NOT NULL,resource_id INTEGER NOT NULL,expected_count INTEGER NOT NULL,status TEXT NOT NULL,created_at TEXT NOT NULL,activated_at TEXT,snapshot_sequence TEXT,next_offset INTEGER NOT NULL DEFAULT 0,rows_written_total INTEGER NOT NULL DEFAULT 0,bootstrap_sync_token TEXT)`),
  db.prepare(`CREATE TABLE IF NOT EXISTS qf_content_records(run_id TEXT NOT NULL,record_type TEXT NOT NULL,record_key TEXT NOT NULL,record_json TEXT NOT NULL,PRIMARY KEY(run_id,record_type,record_key))`),
  db.prepare("CREATE INDEX IF NOT EXISTS idx_qf_content_run_type ON qf_content_records(run_id,record_type)"),
  db.prepare("INSERT OR IGNORE INTO qf_sync_state(resource_group,resource_id,last_status) VALUES('quran_core',1,'never')")
@@ -16,14 +16,14 @@ async function setup(db){
  return {ok:true};
 }
 async function start(db,b){
- if(Number(b.expected_count)!==TOTAL || !/^[a-f0-9-]{16,64}$/i.test(String(b.run_id||"")) || !b.snapshot_content_id || !b.bootstrap_sync_token)throw Error("invalid bootstrap metadata");
+ if(Number(b.expected_count)!==TOTAL || !/^[a-f0-9-]{16,64}$/i.test(String(b.run_id||"")) || !Number.isInteger(b.snapshot_sequence) || b.snapshot_sequence < 0 || !b.bootstrap_sync_token)throw Error("invalid bootstrap metadata");
  const existing=await db.prepare("SELECT * FROM qf_sync_runs WHERE status='staging' LIMIT 1").first();
  if(existing){
-  if(existing.snapshot_content_id!==String(b.snapshot_content_id))throw Error("A different snapshot is staging. Do not mix snapshots; reviewed reset required.");
+  if(Number(existing.snapshot_sequence)!==b.snapshot_sequence)throw Error("A different snapshot is staging. Do not mix snapshots; reviewed reset required.");
   return {ok:true,run_id:existing.run_id,next_offset:existing.next_offset,rows_written_total:existing.rows_written_total,resumed:true};
  }
- await db.prepare(`INSERT INTO qf_sync_runs(run_id,resource_group,resource_id,expected_count,status,created_at,snapshot_content_id,bootstrap_sync_token)
- VALUES(?,'quran_core',1,?,'staging',?,?,?)`).bind(b.run_id,TOTAL,new Date().toISOString(),String(b.snapshot_content_id),String(b.bootstrap_sync_token)).run();
+ await db.prepare(`INSERT INTO qf_sync_runs(run_id,resource_group,resource_id,expected_count,status,created_at,snapshot_sequence,bootstrap_sync_token)
+ VALUES(?,'quran_core',1,?,'staging',?,?,?)`).bind(b.run_id,TOTAL,new Date().toISOString(),b.snapshot_sequence,String(b.bootstrap_sync_token)).run();
  return {ok:true,run_id:b.run_id,next_offset:0,rows_written_total:0,resumed:false};
 }
 async function batch(db,b){
@@ -81,7 +81,7 @@ async function apply(db,b){
 }
 async function status(db){
  const state=await db.prepare("SELECT * FROM qf_sync_state WHERE resource_group='quran_core' AND resource_id=1").first();
- const staging=await db.prepare("SELECT run_id,snapshot_content_id,next_offset,expected_count,rows_written_total,status FROM qf_sync_runs WHERE status='staging' LIMIT 1").first();
+ const staging=await db.prepare("SELECT run_id,snapshot_sequence,next_offset,expected_count,rows_written_total,status FROM qf_sync_runs WHERE status='staging' LIMIT 1").first();
  return json({ok:true,resource:"quran_core:1",state:state||null,staging:staging||null});
 }
 export default {async fetch(req,env){

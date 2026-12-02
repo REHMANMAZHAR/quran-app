@@ -27,8 +27,17 @@ def request_json(url, method="GET", headers=None, payload=None, timeout=90):
         raise SyncError("Remote service returned invalid JSON") from None
 
 def qf_url(path):
-    if path.startswith("https://") or path.startswith("http://"): return path
-    return API_ORIGIN + path
+    # QF returns relative /api/v4 paths. Never forward OAuth headers to an untrusted host.
+    if not isinstance(path, str) or not path:
+        raise SyncError("Quran Foundation returned an invalid API path")
+    if path.startswith("/api/v4/"):
+        return API_ORIGIN + path
+    parts = urllib.parse.urlsplit(path)
+    if (parts.scheme != "https" or parts.netloc != "apis.quran.foundation"
+            or not parts.path.startswith("/content/api/v4/")
+            or parts.username or parts.password):
+        raise SyncError("Quran Foundation returned a non-Production API URL")
+    return path
 
 def qf_token(client_id, client_secret):
     basic=base64.b64encode((client_id+":"+client_secret).encode()).decode()
@@ -72,9 +81,13 @@ def validate_snapshot(snapshot):
             raise SyncError("Snapshot contains malformed or unexpected record")
         counts[row["record_type"]]+=1
     if counts!=EXPECTED or len(records)!=TOTAL: raise SyncError("Snapshot count validation failed: "+json.dumps(counts,sort_keys=True))
-    content_id=snapshot.get("resource_content_id")
-    if content_id is None: raise SyncError("Snapshot resource_content_id missing; cannot safely resume")
-    return records,str(content_id)
+    # Quran Foundation documents resource_content_id=null for singleton quran_core:1.
+    if snapshot.get("resource_content_id") is not None:
+        raise SyncError("quran_core:1 snapshot unexpectedly has a resource_content_id")
+    sequence=snapshot.get("sync_sequence")
+    if isinstance(sequence,bool) or not isinstance(sequence,int) or sequence < 0:
+        raise SyncError("Snapshot sync_sequence missing or invalid; cannot safely resume")
+    return records,sequence
 
 def gateway(base, secret, path, payload=None):
     return request_json(base.rstrip("/") + path,method="POST",headers={"Authorization":"Bearer "+secret,"Content-Type":"application/json"},payload=payload or {})
@@ -88,11 +101,11 @@ def bootstrap(base, secret, token, client_id):
     if not next_token: raise SyncError("Final bootstrap page has no next_sync_token")
     if not create: raise SyncError("Bootstrap did not provide a quran_core:1 snapshot")
     snapshot=qf_get(create["snapshot_url"],token,client_id)
-    records,content_id=validate_snapshot(snapshot)
+    records,snapshot_sequence=validate_snapshot(snapshot)
     status=gateway(base,secret,"/admin/status")
     staging=status.get("staging")
     run_id=staging.get("run_id") if staging else str(uuid.uuid4())
-    started=gateway(base,secret,"/admin/start",{"run_id":run_id,"expected_count":TOTAL,"snapshot_content_id":content_id,"bootstrap_sync_token":next_token})
+    started=gateway(base,secret,"/admin/start",{"run_id":run_id,"expected_count":TOTAL,"snapshot_sequence":snapshot_sequence,"bootstrap_sync_token":next_token})
     offset=int(started.get("next_offset",0))
     if offset>len(records): raise SyncError("D1 checkpoint exceeds snapshot length")
     written=0

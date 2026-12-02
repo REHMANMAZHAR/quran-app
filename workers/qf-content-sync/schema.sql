@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS qf_sync_state (
 CREATE TABLE IF NOT EXISTS qf_sync_runs (
  run_id TEXT PRIMARY KEY, resource_group TEXT NOT NULL, resource_id INTEGER NOT NULL,
  expected_count INTEGER NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL,
- activated_at TEXT, snapshot_content_id TEXT, next_offset INTEGER NOT NULL DEFAULT 0,
+ activated_at TEXT, snapshot_sequence INTEGER, next_offset INTEGER NOT NULL DEFAULT 0,
  rows_written_total INTEGER NOT NULL DEFAULT 0, bootstrap_sync_token TEXT
 );
 CREATE TABLE IF NOT EXISTS qf_content_records (
