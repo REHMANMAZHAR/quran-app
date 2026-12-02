@@ -1,0 +1,71 @@
+name: Quran Foundation Content Sync
+on:
+  pull_request:
+    paths:
+      - "scripts/qf_content_sync.py"
+      - "tests/test_qf_content_sync.py"
+      - "workers/qf-content-sync/**"
+      - ".github/workflows/qf-content-sync.yml"
+  schedule:
+    # Daily check resumes an interrupted bootstrap; incremental sync runs only on Saturday 22:00 UTC (Sunday 03:00 PKT).
+    - cron: "0 22 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "auto = scheduled behaviour; bootstrap = start/resume snapshot; incremental = force delta sync"
+        required: true
+        type: choice
+        options: [auto, bootstrap, incremental]
+        default: auto
+permissions:
+  contents: read
+concurrency:
+  group: quran-foundation-content-sync
+  cancel-in-progress: false
+jobs:
+  tests:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate sync runner and D1 schema
+        run: python -m unittest discover -s tests -p "test_qf_content_sync.py" -v
+      - name: Check Worker JavaScript syntax
+        run: node --check workers/qf-content-sync/src/index.js
+  sync:
+    # Sync stays disabled until a repository Actions variable is explicitly set to true.
+    # This gate applies to scheduled and manually dispatched runs alike.
+    if: github.event_name != 'pull_request' && vars.QF_SYNC_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate required secrets are configured
+        env:
+          QF_CLIENT_ID: ${{ secrets.QF_CLIENT_ID }}
+          QF_CLIENT_SECRET: ${{ secrets.QF_CLIENT_SECRET }}
+          QTS_GATEWAY_URL: ${{ secrets.QTS_GATEWAY_URL }}
+          QTS_INGEST_TOKEN: ${{ secrets.QTS_INGEST_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in QF_CLIENT_ID QF_CLIENT_SECRET QTS_GATEWAY_URL QTS_INGEST_TOKEN; do
+            if [[ -z "${!name}" ]]; then
+              echo "Required GitHub Actions secret is missing: $name" >&2
+              exit 1
+            fi
+          done
+      - name: Run Content Sync
+        env:
+          QF_CLIENT_ID: ${{ secrets.QF_CLIENT_ID }}
+          QF_CLIENT_SECRET: ${{ secrets.QF_CLIENT_SECRET }}
+          QTS_GATEWAY_URL: ${{ secrets.QTS_GATEWAY_URL }}
+          QTS_INGEST_TOKEN: ${{ secrets.QTS_INGEST_TOKEN }}
+          SYNC_MODE: ${{ inputs.mode || 'auto' }}
+        run: python scripts/qf_content_sync.py --mode "$SYNC_MODE"
