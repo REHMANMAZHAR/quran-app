@@ -4,10 +4,11 @@ Object.assign(L.ur, { ppT:(p, j)=>`پارہ ${ud(j)} کا ${ud(p)}٪ پڑھ لی
 Object.assign(L.en, { ppT:(p, j)=>`${p}% of para ${j} read` });
 $("#rdHead").insertAdjacentHTML("beforeend", `<div class="rh-pg" aria-hidden="true"><i class="rh-pg-f"></i></div>`);
 $("#rdHead .rh-p small").insertAdjacentHTML("afterend", `<em class="rh-pc"></em>`);
-const PP = { j: 0, g0: 0, g1: 0, last: -1 };
+const PP = { j: 0, sig: "", g0: 0, g1: 0, last: -1 };
 function ppPara(j){
-  if (PP.j === j) return; PP.j = j;
-  const starts = divisionStarts(), st = starts[j - 1], nx = starts[j];
+  const starts = divisionStarts(), sig = `${settings.script === "ip" ? "ip" : "mad"}:${j}`;
+  if (PP.sig === sig) return; PP.sig = sig; PP.j = j;
+  const st = starts[j - 1], nx = starts[j];
   PP.g0 = gid(st[0], st[1]); PP.g1 = nx ? gid(nx[0], nx[1]) : gid(114, 6) + 1;
   /* the para's quarter points (ربع · نصف · ثلاثة) as small ticks on the bar */
   const bar = $("#rdHead .rh-pg"); bar.querySelectorAll(".rh-tk").forEach(x => x.remove());
