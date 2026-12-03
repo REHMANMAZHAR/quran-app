@@ -82,7 +82,7 @@ document.addEventListener("click", e => {
   const go = e.target.closest("#picker [data-go-sa],#picker [data-go-p],#picker [data-go-pg]"); if (!go) return;
   let s, a;
   if (go.dataset.goSa) { s = +$("#goS").value; a = Math.max(1, Math.min(META.surahs[s - 1].ayahs, +$("#goA").value || 1)); }
-  else if (go.dataset.goP) { const p = Math.max(1, Math.min(30, +$("#goP").value || 1)); [s, a] = META.juz[p - 1]; }
+  else if (go.dataset.goP) { const p = Math.max(1, Math.min(30, +$("#goP").value || 1)); [s, a] = divisionStarts()[p - 1]; }
   else { const pg = Math.max(1, Math.min(604, +$("#goPg").value || 1)); let g = (EX && EX.pages && EX.pages[pg]) || 1; s = 1;
     while (s < 114 && g > META.surahs[s - 1].ayahs) { g -= META.surahs[s - 1].ayahs; s++; } a = g; }
   closePicker(); if (LV.view !== "read") showView("read"); openSurah(s, a);

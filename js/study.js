@@ -27,14 +27,15 @@ function markAll(){
     /* the quarter that starts with the next ayah — also across a surah boundary: a quarter that opens a surah is marked at the
        last ayah of the surah before it, on the same line as that surah's last ruku (not on the first line of the new surah) */
     const S = META.surahs[s - 1], n1 = S && a === S.ayahs && MK[s + 1] && MK[s + 1][1];
-    const qn = nx && nx.q && !nx.j ? [nx.q, `${s}:${a + 1}`] : n1 && n1.q && !n1.j ? [n1.q, `${s + 1}:1`] : null;
+    const qn = nx && nx.q && !divisionStartNumber(s, a + 1) ? [nx.q, `${s}:${a + 1}`] : n1 && n1.q && !divisionStartNumber(s + 1, 1) ? [n1.q, `${s + 1}:1`] : null;
     if (qn) {
       document.querySelectorAll(`#main .qm[data-qt="${qn[1]}:${qn[0]}"]`).forEach(x => x.remove());   // shown at the next surah's start before this ayah was drawn
       const end = ay.querySelector(".last .end"); if (end) end.insertAdjacentHTML("afterend", qMark(qn[0], qn[1])); else ay.insertAdjacentHTML("beforeend", qMark(qn[0], qn[1]));
     }
+    const pNo = divisionStartNumber(s, a);
+    if (pNo) ay.insertAdjacentHTML("beforebegin", `<div class="jz-band" role="note"><span>${T("jzStart", nf(pNo))}</span><b>${JZN[pNo - 1]}</b></div>`);
     if (!m) return;
-    if (m.j) ay.insertAdjacentHTML("beforebegin", `<div class="jz-band" role="note"><span>${T("jzStart", nf(m.j))}</span><b>${JZN[m.j - 1]}</b></div>`);
-    else if (m.q && a === 1 && !document.querySelector(`#main .qm[data-qt="${s}:1:${m.q}"]`)) {
+    if (!pNo && m.q && a === 1 && !document.querySelector(`#main .qm[data-qt="${s}:1:${m.q}"]`)) {
       /* only when the surah before is not on the page (opened straight at this surah) */
       const w0 = ay.querySelector(".words"); if (w0) w0.insertAdjacentHTML("afterbegin", qMark(m.q, `${s}:1`)); }
     if (m.r) {
