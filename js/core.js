@@ -154,6 +154,11 @@ async function openSurah(n, ayah = 1, word = null){
   store.set("last", {s:n, a:ayah});
 }
 
+/* Para/Juz boundaries follow the selected script: Indo-Pak 16-line or Madinah Uthmani. */
+function divisionStarts(){ return settings.script === "ip" && META.para ? META.para : META.juz; }
+function divisionNumberAt(s, a){ let k=0; divisionStarts().forEach((x,i)=>{ if(s>x[0] || (s===x[0] && a>=x[1])) k=i; }); return k+1; }
+function divisionStartNumber(s, a){ const i=divisionStarts().findIndex(x=>x[0]===s && x[1]===a); return i<0 ? 0 : i+1; }
+
 function render(){
   const n = CUR.n, S = META.surahs[n-1];
   const trKey = settings.tr;
@@ -164,7 +169,7 @@ function render(){
   CUR.ayahs.forEach((A, ai) => {
     const a = ai + 1;
     if (typeof tafMark === "function") h += tafMark(n, a);
-    h += `<article class="ayah${ayahCls(n, a)}" id="a${a}" data-a="${a}"><div class="words">`;
+    h += `<article class="ayah${ayahCls(n, a)}${divisionStartNumber(n, a) ? " para-start" : ""}" id="a${a}" data-a="${a}"><div class="words">`;
     A.w.forEach((w, i) => {
       const g = glossOf(w), last = i === A.w.length - 1;
       const wh = `<span class="w" data-a="${a}" data-i="${i}" tabindex="0"><span class="ar">${typeof tajWord === "function" ? tajWord(n, a, i, wordText(n, a, i, w[0]), w[0]) : esc(wordText(n, a, i, w[0]))}</span><span class="g${g.ur?" ur":""}" dir="${g.ur?"rtl":"ltr"}">${esc(g.t)}</span></span>`;
@@ -342,7 +347,7 @@ function drawDrawer(){
     const list = META.surahs.filter(S => !q || String(S.n) === q || S.tr.toLowerCase().replace(/[-']/g,"").includes(q.replace(/[-' ]/g,"")) || S.en.toLowerCase().includes(q) || S.ar.includes(q));
     body.innerHTML = `<ul class="sl">${list.map(S => `<li><button data-s="${S.n}" aria-current="${CUR && CUR.n===S.n}"><span class="num">${T("num", S.n)}</span><span class="nm">${esc(S.tr)}<small>${esc(S.en)} · ${S.ayahs} ayahs</small></span><span class="na">${esc(S.ar)}</span></button></li>`).join("")}</ul>`;
   } else if (tab === "juz") {
-    body.innerHTML = `<div class="juz">${META.juz.map((j, k) => `<button data-s="${j[0]}" data-a="${j[1]}">${T("num", k+1)}</button>`).join("")}</div>`;
+    body.innerHTML = `<div class="juz">${divisionStarts().map((j, k) => `<button data-s="${j[0]}" data-a="${j[1]}">${T("num", k+1)}</button>`).join("")}</div>`;
   } else {
     const opt = (v, l) => `<option value="${v}"${settings.tr===v?" selected":""}>${esc(l)}</option>`;
     const li = settings.lang === "en" ? 2 : 1;
