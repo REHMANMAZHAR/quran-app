@@ -32,7 +32,6 @@ function markAll(){
       document.querySelectorAll(`#main .qm[data-qt="${qn[1]}:${qn[0]}"]`).forEach(x => x.remove());   // shown at the next surah's start before this ayah was drawn
       const end = ay.querySelector(".last .end"); if (end) end.insertAdjacentHTML("afterend", qMark(qn[0], qn[1])); else ay.insertAdjacentHTML("beforeend", qMark(qn[0], qn[1]));
     }
-    if (!m) return;
     const pNo = divisionStartNumber(s, a);
     if (pNo) ay.insertAdjacentHTML("beforebegin", `<div class="jz-band" role="note"><span>${T("jzStart", nf(pNo))}</span><b>${JZN[pNo - 1]}</b></div>`);
     if (!m) return;
