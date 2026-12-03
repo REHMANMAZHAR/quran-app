@@ -7,12 +7,12 @@ $("#rdHead .rh-p small").insertAdjacentHTML("afterend", `<em class="rh-pc"></em>
 const PP = { j: 0, g0: 0, g1: 0, last: -1 };
 function ppPara(j){
   if (PP.j === j) return; PP.j = j;
-  const st = META.juz[j - 1], nx = META.juz[j];
+  const starts = divisionStarts(), st = starts[j - 1], nx = starts[j];
   PP.g0 = gid(st[0], st[1]); PP.g1 = nx ? gid(nx[0], nx[1]) : gid(114, 6) + 1;
   /* the para's quarter points (ربع · نصف · ثلاثة) as small ticks on the bar */
   const bar = $("#rdHead .rh-pg"); bar.querySelectorAll(".rh-tk").forEach(x => x.remove());
   if (typeof MK !== "undefined" && MK) Object.keys(MK).forEach(s => Object.keys(MK[s]).forEach(a => {
-    const m = MK[s][a]; if (!m.q || m.j) return; const g = gid(+s, +a); if (g <= PP.g0 || g >= PP.g1) return;
+    const m = MK[s][a]; if (!m.q || divisionStartNumber(+s, +a)) return; const g = gid(+s, +a); if (g <= PP.g0 || g >= PP.g1) return;
     bar.insertAdjacentHTML("beforeend", `<b class="rh-tk qm${m.q}" style="inset-inline-start:${((g - PP.g0) / (PP.g1 - PP.g0) * 100).toFixed(2)}%"></b>`);
   }));
 }
