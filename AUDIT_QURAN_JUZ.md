@@ -1,68 +1,50 @@
-# QuranToSoul — Para/Juz integrity audit
+# QuranToSoul — Para/Juz integrity audit (corrected)
 
 Date: 2026-12-03
 Branch: `audit/quran-text-juz-integrity`
-Scope: Juz/Para boundaries, labels, Indo-Pak mapping, navigation and PDF range logic.
 
-## Result
+## Corrected conclusion
 
-**No incorrect Juz/Para start coordinate was found. No Quran text or metadata was changed.**
+The previous version of this report incorrectly treated the Madinah Mushaf Juz boundary list as universally interchangeable with South Asian Indo-Pak Para divisions. That conclusion was too broad and is withdrawn.
 
-- `data/meta.json` contains 114 surahs and 6,236 ayahs in total.
-- It contains exactly 30 Juz start coordinates.
-- All 30 coordinates match the standard Hafs list published in independent Juz indexes; the full list is also published as Tanzil-derived metadata by NMCC.
-- `data/indopak.json` contains 6,236 ayah entries. All 30 Juz-start references have corresponding Indo-Pak text entries.
-- The first words at the starts align with the familiar Para labels in the app. A label is not always the literal first word of the boundary ayah: for example, Para 4 is traditionally called “Lan Tanalu”, while its boundary is Aal-e-Imran 3:93, whose first words are “كُلُّ الطَّعَامِ”. This is a naming convention, not evidence that the boundary should be moved to 3:92.
-- Navigation uses the same `META.juz` coordinates for Para selection and Para lookup.
-- PDF export constructs each Para from its start coordinate up to (but not including) the next Para start; the array slicing is consistent with inclusive Quran ayah numbering.
+**Para 4 in the traditional 16-line Indo-Pak Mushaf begins at Aal-e-Imran 3:92:**
 
-## Verified start coordinates (Hafs numbering)
+`لَن تَنَالُوا الْبِرَّ حَتَّىٰ تُنفِقُوا...`
 
-1. 1:1
-2. 2:142
-3. 2:253
-4. 3:93
-5. 4:24
-6. 4:148
-7. 5:82
-8. 6:111
-9. 7:88
-10. 8:41
-11. 9:93
-12. 11:6
-13. 12:53
-14. 15:1
-15. 17:1
-16. 18:75
-17. 21:1
-18. 23:1
-19. 25:21
-20. 27:56
-21. 29:46
-22. 33:31
-23. 36:28
-24. 39:32
-25. 41:47
-26. 46:1
-27. 51:31
-28. 58:1
-29. 67:1
-30. 78:1
+The Madinah 15-line Mushaf's Juz 4 marker is at 3:93 (`كُلُّ الطَّعَامُ...`). This one-ayah difference is explicitly documented by sources describing both layouts:
+- 16-line Indo-Pak Para 4 starts at 3:92: TajweediQuran, https://www.tajweediquran.com/16-line-quran/para/4
+- A South Asian Para 4 PDF identifies the fourth Para as Aal-e-Imran 3:92–200 and An-Nisa 4:1–23: https://usf.edu.pk/Para4.pdf
+- The Madinah Juz 4 index gives 3:93: https://amalkit.com/quran/juz-4
 
-## Important numbering note
+Thus QuranToSoul's current `META.juz` value of `[3,93]` is correct for the Madinah Juz convention, but does not match the Para 4 start in the Indo-Pak Mushaf the user is comparing against. Since the app offers an Indo-Pak script and uses Para terminology, this is a genuine user-facing convention mismatch that needs resolution.
 
-Some technical references show different verse numbers for certain Juz starts in Warsh compared with Hafs. Those are Qira'at/ayah-numbering differences, not a general Indo-Pak-script versus Madinah-script difference. QuranToSoul's Uthmani font is explicitly the King Fahd Hafs font, and the app's text source is described as Uthmani/Hafs. For the usual Pakistani Hafs Mushaf, the coordinates above are the appropriate comparison.
+## Current repository facts
 
-## Code paths checked
+- `data/meta.json`: 114 surahs, 6,236 ayahs, and 30 boundary entries.
+- `data/indopak.json`: 6,236 ayah entries.
+- Current Para 4 metadata: `[3,93]`.
+- Current Para 4 Indo-Pak ayah text exists at `3:92` and begins with `لَن تَنَالُوا`.
+- Navigation, Para go-to, progress calculations, and PDF Para export use `META.juz`; changing the boundary affects all these features.
 
-- `data/meta.json`: surah counts, total ayahs, 30 Juz starts.
-- `data/indopak.json`: coverage of all 6,236 ayahs and all Juz starts.
-- `js/nav.js`: Para picker, `paraOf`, Para selection.
-- `js/parts.js`: Indo-Pak per-word text selection and fallback behaviour.
-- `js/pdf.js`: Para-to-surah/ayah range construction and PDF text rendering.
-- `js/reading.js`: Para go-to and reading-script controls.
-- `about.html`: stated text sources and attribution.
+## Do not apply a one-entry patch yet
 
-## Recommendation
+Sources disagree on whether their displayed 30-part list is specifically the South Asian 16-line Para convention or the Madinah Juz convention. Some sources give the Madinah boundary list while using South Asian Para names. A full 30-entry Indo-Pak boundary list must be independently verified against a named, recognized 16-line Indo-Pak Mushaf (or a reliable digital transcription of its Para markers) before editing the metadata.
 
-Do not alter the 30 starts. If a printed Mushaf appears to show a different number, first identify its Riwayah/ayah-numbering convention and compare the actual opening Arabic words, not page numbers or Para-name labels. If the user can share a photo of the printed Para marker and the app screen, the exact discrepancy can be resolved without guessing.
+## Recommended implementation
+
+Keep two explicit boundary sets rather than silently overloading one:
+1. `juz_madinah` — standard Madinah 15-line Mushaf Juz starts.
+2. `para_indopak` — verified South Asian 16-line Indo-Pak Para starts.
+
+Then make the selected edition/convention control the Para picker, Para progress, go-to Para, and PDF Para range consistently. Keep Quran verse text and verse numbering unchanged; only the reading-division metadata should differ where the selected Mushaf's printed Para marker differs.
+
+## Files inspected
+
+- `data/meta.json`
+- `data/indopak.json`
+- `js/nav.js`
+- `js/parts.js`
+- `js/pdf.js`
+- `js/reading.js`
+
+No Quran text or production metadata has been changed.
