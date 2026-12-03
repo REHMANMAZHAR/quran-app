@@ -7,7 +7,7 @@ $("#rdHead .rh-p small").insertAdjacentHTML("afterend", `<em class="rh-pc"></em>
 const PP = { j: 0, sig: "", g0: 0, g1: 0, last: -1 };
 function ppPara(j){
   const starts = divisionStarts(), sig = `${settings.script === "ip" ? "ip" : "mad"}:${j}`;
-  if (PP.sig === sig) return; PP.sig = sig; PP.j = j;
+  if (PP.sig === sig) return; PP.sig = sig; PP.j = j; PP.last = -1;
   const st = starts[j - 1], nx = starts[j];
   PP.g0 = gid(st[0], st[1]); PP.g1 = nx ? gid(nx[0], nx[1]) : gid(114, 6) + 1;
   /* the para's quarter points (ربع · نصف · ثلاثة) as small ticks on the bar */
