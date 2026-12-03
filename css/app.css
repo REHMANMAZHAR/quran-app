@@ -41,6 +41,11 @@ main{max-width:760px;margin:0 auto;padding:8px 10px 120px}
 
 /* ayah */
 .ayah{padding:14px 4px 16px;border-bottom:1px solid var(--line)}
+/* Strong, inverted treatment for the opening ayah of the active Para/Juz convention. */
+.ayah.para-start{background:var(--ink);color:var(--surface);border:0;border-radius:12px;padding:14px 10px 16px;margin:8px 0}
+.ayah.para-start .w .ar,.ayah.para-start .tr{color:var(--surface)!important}
+.ayah.para-start .w .g{color:var(--surface);opacity:.82}
+.ayah.para-start .end{color:var(--surface);border-color:var(--surface)}
 .words{display:flex;flex-wrap:wrap;gap:4px 2px;align-items:flex-start}
 .last{display:inline-flex;align-items:flex-start}
 .w{display:inline-flex;flex-direction:column;align-items:center;padding:2px 6px 4px;border-radius:8px;
