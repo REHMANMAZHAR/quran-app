@@ -10,7 +10,7 @@ function pdfSheet(){
   $("#sheetBody").innerHTML = `<h3 class="ds-h">${T("pdfT")}</h3><p class="ds-note" style="margin-top:0">${T("pdfSub")}</p>
     <section class="ds"><b>${T("pdfWhat")}</b><div class="rtb-seg wide">${seg("kind", "s", "pdfSurah")}${seg("kind", "p", "pdfPara")}${seg("kind", "all", "pdfAll")}</div>
       ${PDFS.kind === "s" ? `<select id="pdfS" class="wide-sel">${META.surahs.map(S => `<option value="${S.n}"${PDFS.s === S.n ? " selected" : ""}>${S.n}. ${esc(S.tr)} — ${esc(S.ar)}</option>`).join("")}</select>`
-        : PDFS.kind === "p" ? `<select id="pdfP" class="wide-sel">${META.juz.map((j, i) => `<option value="${i + 1}"${PDFS.p === i + 1 ? " selected" : ""}>${T("paraN", nf(i + 1))} — ${esc(PARA_NAMES[i])}</option>`).join("")}</select>`
+        : PDFS.kind === "p" ? `<select id="pdfP" class="wide-sel">${divisionStarts().map((j, i) => `<option value="${i + 1}"${PDFS.p === i + 1 ? " selected" : ""}>${T("paraN", nf(i + 1))} — ${esc(PARA_NAMES[i])}</option>`).join("")}</select>`
         : `<p class="ds-note">${T("pdfBig")}</p>`}</section>
     <section class="ds"><b>${T("pdfStyle")}</b><div class="rtb-seg wide">${seg("style", "ar", "pdfAr")}${seg("style", "tr", "pdfArTr")}${seg("style", "wbw", "pdfWbw")}</div></section>
     <button class="btn wide" data-pdfgo="1" style="margin-top:12px">${T("pdfMake")}</button>`;
@@ -26,7 +26,7 @@ document.addEventListener("click", async e => {
   // ranges: [surah, fromAyah, toAyah]
   let R = [];
   if (PDFS.kind === "s") R = [[PDFS.s, 1, META.surahs[PDFS.s - 1].ayahs]];
-  else if (PDFS.kind === "p") { const a = META.juz[PDFS.p - 1], b = META.juz[PDFS.p];
+  else if (PDFS.kind === "p") { const starts = divisionStarts(), a = starts[PDFS.p - 1], b = starts[PDFS.p];
     for (let s = a[0]; s <= (b ? b[0] : 114); s++) { const from = s === a[0] ? a[1] : 1, to = b && s === b[0] ? b[1] - 1 : META.surahs[s - 1].ayahs; if (to >= from) R.push([s, from, to]); } }
   else for (let s = 1; s <= 114; s++) R.push([s, 1, META.surahs[s - 1].ayahs]);
   const ur = !/^en/.test(settings.tr || "ur"), parts = [];
