@@ -35,7 +35,8 @@ function markAll(){
     if (!m) return;
     const pNo = divisionStartNumber(s, a);
     if (pNo) ay.insertAdjacentHTML("beforebegin", `<div class="jz-band" role="note"><span>${T("jzStart", nf(pNo))}</span><b>${JZN[pNo - 1]}</b></div>`);
-    else if (m.q && a === 1 && !document.querySelector(`#main .qm[data-qt="${s}:1:${m.q}"]`)) {
+    if (!m) return;
+    if (!pNo && m.q && a === 1 && !document.querySelector(`#main .qm[data-qt="${s}:1:${m.q}"]`)) {
       /* only when the surah before is not on the page (opened straight at this surah) */
       const w0 = ay.querySelector(".words"); if (w0) w0.insertAdjacentHTML("afterbegin", qMark(m.q, `${s}:1`)); }
     if (m.r) {
