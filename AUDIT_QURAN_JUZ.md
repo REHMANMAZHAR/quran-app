@@ -1,50 +1,83 @@
-# QuranToSoul — Para/Juz integrity audit (corrected)
+# QuranToSoul — Para/Juz and section-marker audit
 
 Date: 2026-12-03
 Branch: `audit/quran-text-juz-integrity`
 
-## Corrected conclusion
+## Corrected implementation
 
-The previous version of this report incorrectly treated the Madinah Mushaf Juz boundary list as universally interchangeable with South Asian Indo-Pak Para divisions. That conclusion was too broad and is withdrawn.
+The app now maintains two separate division lists:
 
-**Para 4 in the traditional 16-line Indo-Pak Mushaf begins at Aal-e-Imran 3:92:**
+- `META.juz`: the existing Madinah 15-line Uthmani Juz boundaries. These are retained unchanged.
+- `META.para`: the 30 opening references for the traditional 16-line Indo-Pak Taj Company layout.
 
-`لَن تَنَالُوا الْبِرَّ حَتَّىٰ تُنفِقُوا...`
+The selected Quran script controls which division list drives Para/Juz navigation and calculations. Indo-Pak script uses `META.para`; Uthmani/Madinah script uses `META.juz`.
 
-The Madinah 15-line Mushaf's Juz 4 marker is at 3:93 (`كُلُّ الطَّعَامُ...`). This one-ayah difference is explicitly documented by sources describing both layouts:
-- 16-line Indo-Pak Para 4 starts at 3:92: TajweediQuran, https://www.tajweediquran.com/16-line-quran/para/4
-- A South Asian Para 4 PDF identifies the fourth Para as Aal-e-Imran 3:92–200 and An-Nisa 4:1–23: https://usf.edu.pk/Para4.pdf
-- The Madinah Juz 4 index gives 3:93: https://amalkit.com/quran/juz-4
+The 16-line reference used for the new list is TajweediQuran's digitised Taj Company arrangement. Its source notes identify the 16-line layout as QUL Indo-Pak Nastaleeq text in the traditional 16-line Taj Company page layout (548 pages), and distinguish it from its separate 15-line Madani layout. Each Para page gives its opening surah and ayah: https://www.tajweediquran.com/about and https://www.tajweediquran.com/16-line-quran/para/
 
-Thus QuranToSoul's current `META.juz` value of `[3,93]` is correct for the Madinah Juz convention, but does not match the Para 4 start in the Indo-Pak Mushaf the user is comparing against. Since the app offers an Indo-Pak script and uses Para terminology, this is a genuine user-facing convention mismatch that needs resolution.
+## 16-line Indo-Pak Para starts now stored in `META.para`
 
-## Current repository facts
+| Para | Start | Opening words / name |
+|---:|---:|---|
+| 1 | 1:1 | Alif Lam Meem |
+| 2 | 2:142 | Sayaqool |
+| 3 | 2:253 | Tilkar Rusul |
+| 4 | 3:92 | Lan Tanalu |
+| 5 | 4:24 | Wal Muhsanat |
+| 6 | 4:148 | La Yuhibbullah |
+| 7 | 5:83 | Wa Iza Samiu |
+| 8 | 6:111 | Wa Lau Annana |
+| 9 | 7:88 | Qalal Malao |
+| 10 | 8:41 | Walamu |
+| 11 | 9:94 | Yatazeroon |
+| 12 | 11:6 | Wa Ma Min Dabbah |
+| 13 | 12:53 | Wa Ma Ubarriu |
+| 14 | 15:2 | Rubama |
+| 15 | 17:1 | Subhanallazi |
+| 16 | 18:75 | Qala Alam |
+| 17 | 21:1 | Iqtaraba |
+| 18 | 23:1 | Qad Aflaha |
+| 19 | 25:21 | Wa Qalallazina |
+| 20 | 27:60 | Amman Khalaq |
+| 21 | 29:45 | Utlu Ma Uhiya |
+| 22 | 33:31 | Wa Man Yaqnut |
+| 23 | 36:22 | Wa Mali |
+| 24 | 39:32 | Faman Azlam |
+| 25 | 41:47 | Ilaihi Yuraddu |
+| 26 | 46:1 | Ha Meem |
+| 27 | 51:31 | Qala Fama Khatbukum |
+| 28 | 58:1 | Qad Sami Allah |
+| 29 | 67:1 | Tabarakallazi |
+| 30 | 78:1 | Amma |
 
-- `data/meta.json`: 114 surahs, 6,236 ayahs, and 30 boundary entries.
-- `data/indopak.json`: 6,236 ayah entries.
-- Current Para 4 metadata: `[3,93]`.
-- Current Para 4 Indo-Pak ayah text exists at `3:92` and begins with `لَن تَنَالُوا`.
-- Navigation, Para go-to, progress calculations, and PDF Para export use `META.juz`; changing the boundary affects all these features.
+Notable differences from the Madinah list include Para 4 (3:92 vs 3:93), Para 7 (5:83 vs 5:82), Para 11 (9:94 vs 9:93), Para 14 (15:2 vs 15:1), Para 20 (27:60 vs 27:56), Para 21 (29:45 vs 29:46), and Para 23 (36:22 vs 36:28).
 
-## Do not apply a one-entry patch yet
+## App paths updated
 
-Sources disagree on whether their displayed 30-part list is specifically the South Asian 16-line Para convention or the Madinah Juz convention. Some sources give the Madinah boundary list while using South Asian Para names. A full 30-entry Indo-Pak boundary list must be independently verified against a named, recognized 16-line Indo-Pak Mushaf (or a reliable digital transcription of its Para markers) before editing the metadata.
+- `data/meta.json`: added `para`; existing `juz` list retained.
+- `js/core.js`: added selected-division helpers; Para/Juz drawer and first-ayah class use the selected list.
+- `js/nav.js`: Para picker, current Para calculation, and selection use the selected list.
+- `js/reading.js`: Go to Para uses the selected list.
+- `js/pdf.js`: Para PDF selection and verse ranges use the selected list.
+- `js/v57.js`: reading progress range and quarter ticks use the selected list; switching script refreshes the progress calculation.
+- `js/v43.js`: Ruku detail's Para number follows the selected list.
+- `js/study.js`: Para heading bands and quarter-marker suppression follow the selected list.
+- `css/app.css`: opening ayah of the active Para/Juz is rendered with inverted foreground/background colours.
 
-## Recommended implementation
+## Ruba, Nisf and Salasa marker audit
 
-Keep two explicit boundary sets rather than silently overloading one:
-1. `juz_madinah` — standard Madinah 15-line Mushaf Juz starts.
-2. `para_indopak` — verified South Asian 16-line Indo-Pak Para starts.
+`data/marks.json` contains 90 quarter markers. Re-grouping them against the new 16-line Para starts produces exactly three markers in every Para, in the expected order:
 
-Then make the selected edition/convention control the Para picker, Para progress, go-to Para, and PDF Para range consistently. Keep Quran verse text and verse numbering unchanged; only the reading-division metadata should differ where the selected Mushaf's printed Para marker differs.
+1. Ruba (1/4)
+2. Nisf (1/2)
+3. Salasa (3/4)
 
-## Files inspected
+There are no missing or extra quarter entries in that structural check. The existing marker coordinates have been preserved; the reader continues to place each label at the end of the ayah immediately before the quarter begins, including across surah boundaries. The markers are now suppressed only when their opening ayah is also a start of the selected Para/Juz convention.
 
-- `data/meta.json`
-- `data/indopak.json`
-- `js/nav.js`
-- `js/parts.js`
-- `js/pdf.js`
-- `js/reading.js`
+This is a structural audit of the stored marker set and its placement logic. It is not a claim that all 90 individual positions have been independently compared against a page-image scan of a printed Mushaf; that would require a separately sourced page-by-page marker transcription.
 
-No Quran text or production metadata has been changed.
+## Safety / scope
+
+- No Quran Arabic text or ayah numbering was changed.
+- No existing Madinah Juz boundaries were changed.
+- The default/main branch has not been changed; all work remains on this audit branch.
+- The app's text-script selection is the switch between the Indo-Pak Para convention and the Madinah Juz convention.
