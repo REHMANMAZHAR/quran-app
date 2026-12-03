@@ -72,7 +72,7 @@ new MutationObserver(fitEnds).observe(document.body, { childList: true, subtree:
 /* ===== 4. ruku in brief: tap the golden ع ===== */
 let RK = null;
 const rkData = () => RK ? Promise.resolve(RK) : load("ruku", `data/ruku.json?v=${DV}`).then(x => (RK = x)).catch(() => (RK = []));
-const juzOf = (s, a) => { let j = 1; META.juz.forEach((x, k) => { if (s > x[0] || (s === x[0] && a >= x[1])) j = k + 1; }); return j; };
+const juzOf = (s, a) => divisionNumberAt(s, a);
 async function openRuku(s, a1, a2, rs){
   const S = META.surahs[s - 1], en = settings.lang === "en", D = await rkData(), d = await DATA.surah(s);
   const row = D.find(x => x[0] === s && x[1] === a1), total = D.filter(x => x[0] === s).length || rs;
