@@ -8,12 +8,12 @@ Object.assign(L.ur, { pkSurah:"سورت", pkPara:"پارہ", paraN:n=>`پارہ 
 Object.assign(L.en, { pkSurah:"Surah", pkPara:"Para", paraN:n=>`Para ${n}`, qaRead:"Read Quran", qaPrayer:"Prayer times", qaDua:"Duas", qaTafsir:"Tafsir", qaLearn:"Learn Arabic", qaHifz:"Check hifz", qaTasbih:"Tasbeeh", qaQibla:"Qibla",
   tsReset:"Reset", tsTarget:"Target", tsTap:"Tap to count", qbH:"Qibla direction", qbDeg:d=>`${d}° from north (clockwise)`, qbTurn:"Hold the phone flat and turn until the Kaaba mark points up", qbStart:"Start compass", qbNoSensor:"This phone has no compass — use the degrees above with any compass", qbFrom:n=>`From: ${n}` });
 /* which para (juz) contains surah s, ayah a */
-function paraOf(s, a){ let k = 0; META.juz.forEach((j, i) => { if (s > j[0] || (s === j[0] && a >= j[1])) k = i; }); return k + 1; }
+function paraOf(s, a){ return divisionNumberAt(s, a); }
 function pickerHTML(tab){
   const cur = CUR ? CUR.n : 0, top = typeof topAyah === "function" && topAyah() ? +topAyah().dataset.a : 1, cp = CUR ? paraOf(CUR.n, top) : 0;
   const cells = tab === "s"
     ? META.surahs.map(S => `<button class="pk-c${S.n === cur ? " on" : ""}" data-pks="${S.n}"><span class="pk-n">${nf(S.n)}</span><span class="pk-ar">${esc(S.ar)}</span><small>${esc(S.tr)}</small></button>`)
-    : META.juz.map((j, i) => `<button class="pk-c${i + 1 === cp ? " on" : ""}" data-pkj="${i}"><span class="pk-n">${nf(i + 1)}</span><span class="pk-ar">${esc(PARA_NAMES[i])}</span><small>${esc(surahName(j[0]))} ${nf(j[0])}:${nf(j[1])}</small></button>`);
+    : divisionStarts().map((j, i) => `<button class="pk-c${i + 1 === cp ? " on" : ""}" data-pkj="${i}"><span class="pk-n">${nf(i + 1)}</span><span class="pk-ar">${esc(PARA_NAMES[i])}</span><small>${esc(surahName(j[0]))} ${nf(j[0])}:${nf(j[1])}</small></button>`);
   return `<div class="pk-top"><button class="iconbtn" data-pkx="1" aria-label="${T("closeV") || "Close"}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg><span class="cap">${T("capClose")}</span></button>
       <div class="rtb-seg"><button data-pkt="s" aria-pressed="${tab === "s"}">${T("pkSurah")}</button><button data-pkt="p" aria-pressed="${tab === "p"}">${T("pkPara")}</button></div></div>
     <div class="pk-grid">${cells.join("")}</div>`;
@@ -30,7 +30,7 @@ document.addEventListener("click", e => {
   if (pk.dataset.pkx) return closePicker();
   if (pk.dataset.pkt) { document.getElementById("picker").innerHTML = pickerHTML(pk.dataset.pkt); return; }
   closePicker(); if (LV.view !== "read") showView("read");
-  if (pk.dataset.pks) openSurah(+pk.dataset.pks, 1); else { const j = META.juz[+pk.dataset.pkj]; openSurah(j[0], j[1]); }
+  if (pk.dataset.pks) openSurah(+pk.dataset.pks, 1); else { const j = divisionStarts()[+pk.dataset.pkj]; openSurah(j[0], j[1]); }
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape") closePicker(); });
 $("#btnTitle").onclick = () => openPicker("s");
