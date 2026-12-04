@@ -29,9 +29,11 @@ function markAll(){
     const S = META.surahs[s - 1], n1 = S && a === S.ayahs && MK[s + 1] && MK[s + 1][1];
     const qn = nx && nx.q && !divisionStartNumber(s, a + 1) ? [nx.q, `${s}:${a + 1}`] : n1 && n1.q && !divisionStartNumber(s + 1, 1) ? [n1.q, `${s + 1}:1`] : null;
     if (qn) {
+      const lastWord = ay.querySelector(".last .w"); if (lastWord) lastWord.classList.add("q-end-word");
       document.querySelectorAll(`#main .qm[data-qt="${qn[1]}:${qn[0]}"]`).forEach(x => x.remove());   // shown at the next surah's start before this ayah was drawn
       const end = ay.querySelector(".last .end"); if (end) end.insertAdjacentHTML("afterend", qMark(qn[0], qn[1])); else ay.insertAdjacentHTML("beforeend", qMark(qn[0], qn[1]));
     }
+    if (m && m.s) { const end = ay.querySelector(".last .end"); if (end && !ay.querySelector(".sajdah-mark")) end.insertAdjacentHTML("afterend", '<span class="sajdah-mark" role="note" aria-label="Sajdah Tilawah"><span class="sajdah-glyph">۩</span><span>سجدة</span></span>'); }
     const pNo = divisionStartNumber(s, a);
     if (pNo) ay.insertAdjacentHTML("beforebegin", `<div class="jz-band" role="note"><span>${T("jzStart", nf(pNo))}</span><b>${JZN[pNo - 1]}</b></div>`);
     if (!m) return;
