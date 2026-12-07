@@ -1723,8 +1723,8 @@ html[data-urf="gulzar"] .w .g.ur{line-height:1.7}
 .tbl #main .surah-foot{display:none!important}
 /* Keep the tafsir-book action at the end of the Urdu meaning without letting
    the icon create an extra line or increase the row height. */
-.tbl #main .ayah .w .g{position:relative;padding-inline-end:22px}
-.tbl #main .ayah .w .g .g-taf{
+.tbl #main .ayah .last .w .g{position:relative;padding-inline-end:22px}
+.tbl #main .ayah .last .w .g .g-taf{
   position:absolute;
   inset-inline-end:3px;
   bottom:2px;
@@ -1734,4 +1734,4 @@ html[data-urf="gulzar"] .w .g.ur{line-height:1.7}
   padding:0;
   vertical-align:middle;
 }
-.tbl #main .ayah .w .g .g-taf .tafico{width:14px;height:14px}
+.tbl #main .ayah .last .w .g .g-taf .tafico{width:14px;height:14px}
