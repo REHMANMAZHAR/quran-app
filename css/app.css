@@ -1700,3 +1700,38 @@ html[data-urf="gulzar"] .w .g.ur{line-height:1.7}
   body.rd main{width:100%;max-width:none;margin-inline:0;padding-inline:clamp(12px,2vw,28px)}
   body.rd #main{width:100%;max-width:none;margin-inline:0}
 }
+
+
+/* ===== v71: printed-table cell alignment and compact surah transitions ===== */
+/* Keep every Arabic band at its natural, consistent height. Previously flex:1
+   let the Arabic band absorb the height of a two-line Urdu gloss beside it,
+   which made some Arabic words appear vertically out of line. */
+.tbl #main .ayah .w .ar{
+  flex:0 0 auto;
+  min-height:calc(var(--arsize) * 1.9 + 4px);
+  padding-inline:4px;
+}
+/* Give Nastaliq meanings more room before they wrap, without widening the
+   Arabic band itself. The larger cap applies only to the printed-table view. */
+.tbl #main .ayah .w .g{
+  max-width:8.5em;
+  width:100%;
+  box-sizing:border-box;
+}
+/* The translation credit is source metadata, not part of the Mushaf page.
+   Hiding this repeated footer also removes the artificial gap between surahs. */
+.tbl #main .surah-foot{display:none!important}
+/* Keep the tafsir-book action at the end of the Urdu meaning without letting
+   the icon create an extra line or increase the row height. */
+.tbl #main .ayah .last .w .g{position:relative;padding-inline-end:22px}
+.tbl #main .ayah .last .w .g .g-taf{
+  position:absolute;
+  inset-inline-end:3px;
+  bottom:2px;
+  width:16px;
+  height:14px;
+  margin:0;
+  padding:0;
+  vertical-align:middle;
+}
+.tbl #main .ayah .last .w .g .g-taf .tafico{width:14px;height:14px}
