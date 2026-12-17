@@ -62,7 +62,7 @@ function flowCheck(){
   if (here && +here.dataset.s !== CUR.n) activate(+here.dataset.s);
   const first = blks[0], last = blks[blks.length - 1];
   if (last.getBoundingClientRect().bottom < innerHeight * 2.5 && +last.dataset.s < 114) addBlock(+last.dataset.s + 1, "end");
-  else if (first.getBoundingClientRect().top > -innerHeight && +first.dataset.s > 1 && flowUpAt && Date.now() - flowUpAt < 1500) addBlock(+first.dataset.s - 1, "start");
+  else if (first.getBoundingClientRect().top > -innerHeight && +first.dataset.s > 1 && flowUpAt && Date.now() - flowUpAt < 1500) { flowUpAt = 0; addBlock(+first.dataset.s - 1, "start"); }
 }
 let flowT = 0, flowLastY = scrollY, flowUpAt = 0;
 addEventListener("scroll", () => {
