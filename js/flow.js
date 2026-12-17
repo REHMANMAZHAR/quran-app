@@ -62,10 +62,16 @@ function flowCheck(){
   if (here && +here.dataset.s !== CUR.n) activate(+here.dataset.s);
   const first = blks[0], last = blks[blks.length - 1];
   if (last.getBoundingClientRect().bottom < innerHeight * 2.5 && +last.dataset.s < 114) addBlock(+last.dataset.s + 1, "end");
-  else if (first.getBoundingClientRect().top > -innerHeight && +first.dataset.s > 1 && P.userScroll && Date.now() - P.userScroll < 3000) addBlock(+first.dataset.s - 1, "start");
+  else if (first.getBoundingClientRect().top > -innerHeight && +first.dataset.s > 1 && flowUpAt && Date.now() - flowUpAt < 1500) { flowUpAt = 0; addBlock(+first.dataset.s - 1, "start"); }
 }
-let flowT = 0;
-addEventListener("scroll", () => { if (!flowT) flowT = requestAnimationFrame(() => { flowT = 0; flowCheck(); }); }, { passive: true });
+let flowT = 0, flowLastY = scrollY, flowUpAt = 0;
+addEventListener("scroll", () => {
+  const y = scrollY, dy = y - flowLastY;
+  if (dy < -1) flowUpAt = Date.now();       // previous Surahs are needed only while moving upward
+  else if (dy > 1) flowUpAt = 0;            // forward scrolling must never prepend earlier Surahs
+  flowLastY = y;
+  if (!flowT) flowT = requestAnimationFrame(() => { flowT = 0; flowCheck(); });
+}, { passive: true });
 /* opening a surah that is already on screen just moves to it */
 const _openSurahF = openSurah;
 openSurah = async function(n, a = 1, w = null){
